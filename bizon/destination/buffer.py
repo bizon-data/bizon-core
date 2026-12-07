@@ -55,7 +55,8 @@ class DestinationBuffer:
     @property
     def ripeness(self) -> float:
         """Return buffer ripeness"""
-        if self.buffer_flush_timeout == 0:
+        # modified_at is empty between a flush and the next add, e.g. after an oversized iteration.
+        if self.buffer_flush_timeout == 0 or not self.modified_at:
             return 0
         return round((max(self.modified_at) - min(self.modified_at)).seconds, 2)
 
@@ -64,7 +65,7 @@ class DestinationBuffer:
         """Check if buffer is ripe for flushing based on the timeout"""
         if self.buffer_flush_timeout == 0:
             return False
-        return (max(self.modified_at) - min(self.modified_at)).seconds >= self.buffer_flush_timeout
+        return self.ripeness >= self.buffer_flush_timeout
 
     def flush(self):
         """Flush buffer"""
