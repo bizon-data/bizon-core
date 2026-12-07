@@ -119,3 +119,18 @@ def test_crash_mid_iteration_resumes_from_the_previous_iteration(destination, sq
     resume_from = destination.backend.get_last_cursor_by_job_id(job_id=destination.sync_metadata.job_id)
     assert resume_from.to_source_iteration == 0
     assert resume_from.pagination == '{"page": 1}'
+
+
+@pytest.mark.parametrize("sizes", [[10, 1000, 10], [10, 1000, 1000, 10]])
+def test_iterations_after_flushing_for_an_oversized_one_are_buffered(destination, sqlite_db_session, sizes):
+    for iteration, size in enumerate(sizes[:-1]):
+        destination.write_or_buffer_records(
+            df_destination_records=_records(size), iteration=iteration, session=sqlite_db_session
+        )
+
+    status = destination.write_or_buffer_records(
+        df_destination_records=_records(sizes[-1]), iteration=len(sizes) - 1, session=sqlite_db_session
+    )
+
+    assert status == DestinationBufferStatus.RECORDS_BUFFERED
+    assert destination.buffer.df_destination_records.height == sizes[-1]

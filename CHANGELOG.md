@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-07
+
+### Fixed
+
+- A batch run crashed with `ValueError: max() iterable argument is empty` on the first iteration after
+  an oversized one (larger than `buffer_size`) that followed buffered records: the flush before the
+  oversized write left the buffer's timestamps empty, which the ripeness log and `is_ripe` did not handle.
+
 ### Security
 
 - Upgrade vulnerable runtime, optional connector, test, and development dependencies,
