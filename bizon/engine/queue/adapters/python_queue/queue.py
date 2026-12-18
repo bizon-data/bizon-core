@@ -47,23 +47,21 @@ class PythonQueue(AbstractQueue):
         )
 
     def put_queue_message(self, queue_message: QueueMessage):
-        if not self.queue.full():
-            self.queue.put(queue_message)
-            logger.debug(f"Putting data from iteration {queue_message.iteration} items in queue)")
-        else:
+        # Poll in a loop, not by recursion: a consumer stalled for ~1000 polls (minutes) hit RecursionError.
+        if self.queue.full():
             logger.warning("Queue is full, waiting for consumer to consume data")
-            time.sleep(random.random())
-            self.put_queue_message(queue_message)
+            while self.queue.full():
+                time.sleep(random.random())
+        self.queue.put(queue_message)
+        logger.debug(f"Putting data from iteration {queue_message.iteration} items in queue)")
 
     def get(self) -> QueueMessage:
-        if not self.queue.empty():
-            queue_message: QueueMessage = self.queue.get()
-            logger.debug(f"Got {len(queue_message.df_source_records.height)} records from queue")
-            return queue_message
-        else:
+        while self.queue.empty():
             logger.debug("Queue is empty, waiting for producer to produce data")
             time.sleep(random.random())
-            return self.get()
+        queue_message: QueueMessage = self.queue.get()
+        logger.debug(f"Got {queue_message.df_source_records.height} records from queue")
+        return queue_message
 
     def get_size(self) -> Union[int, None]:
         if hasattr(self.queue, "qsize"):

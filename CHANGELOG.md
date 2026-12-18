@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-18
+
+### Fixed
+
+- The Python queue retried a full queue (producer side) and an empty queue (consumer side) by calling
+  itself, so a consumer stalled for ~1000 polls (several minutes, e.g. on a slow BigQuery load) failed the
+  run with `RecursionError: maximum recursion depth exceeded`. Both now poll in a loop.
+
 ## [0.7.2] - 2026-12-07
 
 ### Fixed
