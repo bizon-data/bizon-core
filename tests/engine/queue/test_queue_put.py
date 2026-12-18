@@ -83,3 +83,44 @@ def test_empty_iteration_keeps_schema():
     df = put_and_get([]).df_source_records
     assert df.height == 0
     assert df.schema == source_record_schema
+
+
+class _FullForNPolls:
+    """Stand-in for a multiprocessing Queue that reports full (or empty) for the first `polls` checks."""
+
+    def __init__(self, polls):
+        self.polls = polls
+        self.items = []
+
+    def _busy(self):
+        self.polls -= 1
+        return self.polls >= 0
+
+    def full(self):
+        return self._busy()
+
+    def empty(self):
+        return self._busy() or not self.items
+
+    def put(self, item):
+        self.items.append(item)
+
+    def get(self):
+        return self.items.pop(0)
+
+
+def test_put_survives_a_long_stalled_consumer(monkeypatch):
+    monkeypatch.setattr("bizon.engine.queue.adapters.python_queue.queue.time.sleep", lambda _: None)
+    fake = _FullForNPolls(polls=5_000)
+    queue = PythonQueue(config=PythonQueueConfigDetails(), queue=fake)
+    queue.put(source_iteration=SourceIteration(next_pagination={}, records=[]), iteration=1)
+    assert len(fake.items) == 1
+
+
+def test_get_survives_a_long_idle_producer(monkeypatch):
+    monkeypatch.setattr("bizon.engine.queue.adapters.python_queue.queue.time.sleep", lambda _: None)
+    fake = _FullForNPolls(polls=5_000)
+    queue = PythonQueue(config=PythonQueueConfigDetails(), queue=fake)
+    queue.put(source_iteration=SourceIteration(next_pagination={}, records=[]), iteration=7)
+    fake.polls = 5_000
+    assert queue.get().iteration == 7
