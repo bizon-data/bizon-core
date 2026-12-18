@@ -100,6 +100,11 @@ class SQLAlchemyBackend(AbstractBackend):
         if self.config.schema_location:
             kwargs["location"] = self.config.schema_location
 
+        if self.config.reservation:
+            from google.cloud.bigquery import QueryJobConfig
+
+            kwargs["execution_options"] = {"job_config": QueryJobConfig(reservation=self.config.reservation)}
+
         return create_engine(
             f"bigquery://{self.config.database}/{self.config.schema_name}",
             echo=self.config.echoEngine,

@@ -32,6 +32,7 @@ def test_new_fields_default_off():
     config = bigquery_engine_config().backend.config
     assert config.create_schema is False
     assert config.schema_location is None
+    assert config.reservation is None
 
 
 @pytest.mark.parametrize("location", ["EU'); DROP SCHEMA x --", "US\nEU", ""])
@@ -71,3 +72,21 @@ def test_service_account_key_is_still_ignored():
 
     assert "credentials_info" not in create_engine.call_args.kwargs
     assert "service_account_key" in warning.call_args[0][0]
+
+
+RESERVATION = "projects/my-project/locations/US/reservations/side"
+
+
+def test_reservation_is_set_on_every_backend_query_job():
+    config = bigquery_engine_config(reservation=RESERVATION).backend.config
+
+    with patch("bizon.engine.backend.adapters.sqlalchemy.backend.create_engine") as create_engine:
+        SQLAlchemyBackend(config=config, type=BackendTypes.BIGQUERY)
+
+    assert create_engine.call_args.kwargs["execution_options"]["job_config"].reservation == RESERVATION
+
+
+@pytest.mark.parametrize("reservation", ["side-standard-reservation", "projects/p/locations/US/reservations/", ""])
+def test_reservation_must_be_a_full_resource_name(reservation):
+    with pytest.raises(ValidationError):
+        bigquery_engine_config(reservation=reservation)

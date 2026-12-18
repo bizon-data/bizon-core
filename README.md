@@ -658,6 +658,11 @@ engine:
 BigQuery's own default. When the backend and the destination share one dataset and both create
 flags are on, an unset `schema_location` is inherited from `destination.dataset_location`.
 
+Every run makes many small state queries (job rows, cursors). On a busy shared reservation they queue,
+and the run can hit its deadline even though it reads no data. To run them in their own reservation,
+set `reservation: projects/<project>/locations/<location>/reservations/<name>`. The job's identity
+needs `bigquery.reservations.use` on that reservation.
+
 ### Queues
 
 The queue carries records from the producer to the consumer. Configured under `engine.queue`.

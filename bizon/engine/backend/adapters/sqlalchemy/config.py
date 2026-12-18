@@ -89,6 +89,14 @@ class BigQueryConfigDetails(SQLAlchemyConfigDetails):
         "be changed after creation. Unset leaves BigQuery's own default.",
     )
 
+    reservation: Optional[str] = Field(
+        default=None,
+        pattern=r"^projects/[^/\s]+/locations/[^/\s]+/reservations/[^/\s]+$",
+        description="Run the backend's query jobs in this reservation "
+        "(projects/<project>/locations/<location>/reservations/<name>) instead of the one assigned to the "
+        "project. The job's identity needs bigquery.reservations.use on it. Unset keeps the project's assignment.",
+    )
+
 
 class BigQuerySQLAlchemyConfig(AbstractBackendConfig):
     type: Literal[BackendTypes.BIGQUERY]
