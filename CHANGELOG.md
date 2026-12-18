@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-18
+
+### Added
+
+- `engine.backend.config.reservation` (BigQuery backend): runs the backend's state queries in a named
+  reservation instead of the project's assigned one. On a saturated shared reservation, these small
+  queries queued for minutes each and pushed runs past their deadline.
+
 ## [0.7.3] - 2026-12-18
 
 ### Fixed
