@@ -89,14 +89,18 @@ class ThreadRunner(AbstractRunner):
                         logger.error("Producer thread failed, waiting for consumer to drain without publishing ...")
 
             if not future_consumer.running():
-                result_consumer = future_consumer.result()
-                logger.info(f"Consumer thread stopped running with result: {result_consumer}")
-
-                if result_consumer == PipelineReturnStatus.SUCCESS:
-                    logger.info("Consumer thread has finished successfully")
-                else:
-                    logger.error("Consumer thread failed, stopping producer ...")
+                if future_consumer.exception() is not None:
+                    logger.error("Consumer thread raised, stopping producer ...")
                     producer_stop_event.set()
+                else:
+                    result_consumer = future_consumer.result()
+                    logger.info(f"Consumer thread stopped running with result: {result_consumer}")
+
+                    if result_consumer == PipelineReturnStatus.SUCCESS:
+                        logger.info("Consumer thread has finished successfully")
+                    else:
+                        logger.error("Consumer thread failed, stopping producer ...")
+                        producer_stop_event.set()
 
         runner_status = RunnerStatus(
             producer=future_producer.result(), consumer=future_consumer.result(), job_id=job.id

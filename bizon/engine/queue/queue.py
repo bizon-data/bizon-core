@@ -18,6 +18,10 @@ from .config import (
 )
 
 
+class QueuePutInterrupted(Exception):
+    """The producer was asked to stop while waiting for space in the queue"""
+
+
 class AbstractQueue(ABC):
     def __init__(self, config: AbastractQueueConfigDetails) -> None:
         self.config = config

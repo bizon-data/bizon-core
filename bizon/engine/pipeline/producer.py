@@ -13,7 +13,7 @@ from pytz import UTC
 from bizon.common.models import BizonConfig
 from bizon.engine.backend.backend import AbstractBackend
 from bizon.engine.backend.models import CursorStatus
-from bizon.engine.queue.queue import AbstractQueue
+from bizon.engine.queue.queue import AbstractQueue, QueuePutInterrupted
 from bizon.source.config import SourceSyncModes
 from bizon.source.cursor import Cursor
 from bizon.source.models import SourceIncrementalState
@@ -275,6 +275,9 @@ class Producer:
                     extracted_at=extracted_at,
                 )
                 self._iterations_put += 1
+            except QueuePutInterrupted:
+                logger.info("Stop event is set while waiting for space in the queue, terminating producer ...")
+                return PipelineReturnStatus.KILLED_BY_RUNNER
             except Exception as e:
                 logger.error(traceback.format_exc())
                 logger.error(
@@ -325,6 +328,9 @@ class Producer:
 
         try:
             self.queue.terminate(iteration=cursor.iteration, success=success)
+        except QueuePutInterrupted:
+            logger.info("Stop event is set while waiting to send the termination signal, terminating producer ...")
+            return_value = PipelineReturnStatus.KILLED_BY_RUNNER if success else return_value
         except Exception as e:
             logger.error(traceback.format_exc())
             logger.error(
