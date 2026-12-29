@@ -252,7 +252,7 @@ are submitted, and both are handed the same `bizon_config` / `config` objects.
 
 A process killed from outside (Kubernetes `activeDeadlineSeconds`, OOM, preemption) never runs its
 error path, so it always leaves its `stream_jobs` row in `running`. Every recovery decision hangs off
-that row, and the rules differ by sync mode. Changing any of this without reading all three points
+that row, and the rules differ by sync mode. Changing any of this without reading all of these points
 tends to reintroduce a silent data bug — see the `[0.5.2]` changelog entries.
 
 - **Resuming is per sync mode.** `get_or_create_job()` resumes a `running` job for `incremental`
@@ -269,9 +269,15 @@ tends to reintroduce a silent data bug — see the `[0.5.2]` changelog entries.
   `_incremental` and appends across runs, so it is left alone.
 - **An empty pagination is terminal, not "no state".** `create_destination_cursor()` stores a falsy
   pagination as SQL `NULL` rather than `"{}"`, and `Cursor.update_state()` treats an empty pagination
-  as "the source is exhausted". Such a job cannot be resumed: handing the source an empty pagination
-  restarts it at page one and re-fetches the whole stream. The producer raises with the job id and
-  stream instead.
+  as "the source is exhausted". Handing the source an empty pagination would restart it at page one and
+  re-fetch the whole stream, so the producer never does: an `incremental` job only gets its publication
+  (it fetches nothing and terminates successfully), and a `stream` job raises with the job id and stream.
+- **`succeeded` means published.** `finalize()` runs before the job is marked `succeeded`, so a failed
+  publication leaves the job `running` and the next run retries it.
+- **An empty buffer at the end of a run is not "no records".** With `buffer_size: 0` or an oversized last
+  iteration everything is already staged. `has_staged_records()` (the job's destination cursors) decides
+  whether to publish. A job that wrote nothing is not finalized: its staging table is missing, or holds
+  rows from another attempt.
 
 ### BigQuery partitioning semantics
 

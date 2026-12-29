@@ -36,6 +36,8 @@ class Cursor:
         cursor.iteration = iteration
         cursor.rows_fetched = rows_fetched
         cursor._pagination = pagination
+        if not pagination:
+            cursor.job_status = JobStatus.SUCCEEDED
         return cursor
 
     @property

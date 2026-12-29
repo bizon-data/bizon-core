@@ -99,6 +99,10 @@ class AbstractDestination(ABC):
         """Finalize destination after writing records, usually used to copy data from temp table to main table"""
         pass
 
+    def has_staged_records(self) -> bool:
+        """Whether this job already wrote records, in this run or in the interrupted one it resumes"""
+        return self.backend.get_last_cursor_by_job_id(job_id=self.sync_metadata.job_id) is not None
+
     def buffer_flush_handler(self, session=None) -> DestinationIteration:
         # TODO: Add retry strategy
 
@@ -161,31 +165,13 @@ class AbstractDestination(ABC):
 
         # Last iteration, write all records to destination
         if last_iteration:
-            if self.buffer.df_destination_records.height == 0 and self.buffer.is_empty:
-                logger.info("No records to write to destination, already written, buffer is empty.")
-                return DestinationBufferStatus.RECORDS_WRITTEN
-
-            logger.debug("Writing last iteration records to destination")
             assert df_destination_records.height == 0, "Last iteration should not have any records"
-            destination_iteration = self.buffer_flush_handler(session=session)
 
-            if destination_iteration.success and publish:
-                # Update job status to success
-
-                # Set job status to SUCCEEDED
-                # /!\ If the sync mode is STREAM, the job status is kept to RUNNING
-                job_status = (
-                    JobStatus.SUCCEEDED if self.sync_metadata.sync_mode != SourceSyncModes.STREAM else JobStatus.RUNNING
-                )
-
-                self.backend.update_stream_job_status(
-                    job_id=self.sync_metadata.job_id,
-                    job_status=job_status,
-                    session=session,
-                )
-
-            # Flush buffer
-            self.buffer.flush()
+            has_buffered_records = not self.buffer.is_empty
+            if has_buffered_records:
+                logger.debug("Writing last iteration records to destination")
+                self.buffer_flush_handler(session=session)
+                self.buffer.flush()
 
             if not publish:
                 # Publishing here is what used to turn a failed run into a silently truncated
@@ -205,8 +191,23 @@ class AbstractDestination(ABC):
                 )
                 return DestinationBufferStatus.RECORDS_WRITTEN
 
-            # Call the finalizing operations to wrap up sync
+            # An empty buffer alone does not mean there is nothing to publish: every iteration may already be staged.
+            if not has_buffered_records and not self.has_staged_records():
+                logger.info("This job wrote no records, nothing to publish.")
+                return DestinationBufferStatus.RECORDS_WRITTEN
+
+            # Before the job status: a job marked SUCCEEDED is never resumed, so a failed publication would be lost.
             self.finalize()
+
+            # /!\ If the sync mode is STREAM, the job status is kept to RUNNING
+            job_status = (
+                JobStatus.SUCCEEDED if self.sync_metadata.sync_mode != SourceSyncModes.STREAM else JobStatus.RUNNING
+            )
+            self.backend.update_stream_job_status(
+                job_id=self.sync_metadata.job_id,
+                job_status=job_status,
+                session=session,
+            )
             return DestinationBufferStatus.RECORDS_WRITTEN
 
         # Don't write empty records to destination
