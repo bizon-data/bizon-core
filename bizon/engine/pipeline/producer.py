@@ -52,15 +52,11 @@ class Producer:
                 f"Recovered cursor from DB for iteration {cursor_from_db.from_source_iteration} -> {cursor_from_db.to_source_iteration}"
             )
 
-            # create_destination_cursor() stores a falsy pagination as NULL rather than "{}", so this
-            # reads back as None whenever the last written iteration had no pagination left - which
-            # update_state() treats as "the source is exhausted" (it sets the job SUCCEEDED). Such a
-            # job cannot be resumed: there is no pagination to continue from, and handing the source
-            # an empty one would silently restart it from the first page and re-fetch the whole
-            # stream. Fail with something that names the job and the remedy - this used to surface as
-            # `json.loads(None)` -> "the JSON object must be str, bytes or bytearray, not NoneType",
-            # which pointed at neither.
-            if not cursor_from_db.pagination:
+            # create_destination_cursor() stores a falsy pagination as NULL: the source was exhausted and every
+            # iteration is staged. An incremental job only has its publication left to do. In stream mode there is
+            # nothing to publish, and an empty pagination would restart the source from its first page.
+            source_exhausted = not cursor_from_db.pagination
+            if source_exhausted and self.bizon_config.source.sync_mode != SourceSyncModes.INCREMENTAL:
                 raise ValueError(
                     f"Job {job_id} for stream {self.source.config.name}.{self.source.config.stream} cannot be "
                     f"resumed: its last cursor (iteration {cursor_from_db.to_source_iteration}) has no pagination "
@@ -76,8 +72,10 @@ class Producer:
                 total_records=job.total_records_to_fetch,
                 iteration=cursor_from_db.to_source_iteration + 1,
                 rows_fetched=self.backend.get_number_of_written_rows_for_job(job_id=job_id),
-                pagination=json.loads(cursor_from_db.pagination),
+                pagination={} if source_exhausted else json.loads(cursor_from_db.pagination),
             )
+            if source_exhausted:
+                logger.info(f"Job {job_id} already fetched everything, only its publication is left.")
         else:
             # Get the total number of records
             total_records = self.source.get_total_records_count()
@@ -195,6 +193,11 @@ class Producer:
                     "Falling back to full refresh behavior for first run."
                 )
                 is_incremental = False
+
+        if cursor.is_finished:
+            # Keep the state the interrupted run persisted rather than carrying the previous job's forward.
+            persisted_state = self.backend.get_stream_job_by_id(job_id=job_id).incremental_state
+            next_state = json.loads(persisted_state) if persisted_state else None
 
         while not cursor.is_finished:
             if stop_event.is_set():

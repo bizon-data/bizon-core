@@ -378,6 +378,14 @@ class BigQueryDestination(AbstractDestination):
         destination_iteration.success = True
         return destination_iteration
 
+    def has_staged_records(self) -> bool:
+        return bool(self._pending_files or self._inflight_loads) or super().has_staged_records()
+
+    def write_oversized_iteration(self, *args, **kwargs):
+        # It writes its cursor right away, which must not get ahead of loads that can still fail.
+        self._drain_all_loads()
+        super().write_oversized_iteration(*args, **kwargs)
+
     def _submit_pending_load(self):
         """Submit the accumulated GCS files as a single (non-blocking) load job."""
         if not self._pending_files:

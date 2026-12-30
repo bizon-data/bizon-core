@@ -27,6 +27,7 @@ class FileDestination(AbstractDestination):
     ):
         super().__init__(sync_metadata, config, backend, source_callback, monitor)
         self.config: FileDestinationDetailsConfig = config
+        self._temp_file_checked = False
 
     @property
     def file_path(self) -> str:
@@ -58,7 +59,18 @@ class FileDestination(AbstractDestination):
     def delete_table(self) -> bool:
         return True
 
+    def _ensure_clean_temp_file(self):
+        """Drop rows an earlier full refresh staged but never published, unless this run resumes it"""
+        if self._temp_file_checked or self.sync_metadata.sync_mode != SourceSyncModes.FULL_REFRESH.value:
+            return
+
+        self._temp_file_checked = True
+        if not self.has_staged_records() and os.path.exists(self.temp_file_path):
+            os.remove(self.temp_file_path)
+
     def write_records(self, df_destination_records: pl.DataFrame) -> Tuple[bool, str]:
+        self._ensure_clean_temp_file()
+
         if self.config.unnest:
             schema_keys = set([column.name for column in self.record_schemas[self.destination_id]])
 

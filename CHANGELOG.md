@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A batch run whose write buffer was empty at the end (`buffer_size: 0`, or a last iteration larger than
+  `buffer_size`) reported success without publishing: the rows stayed in the staging table and the job stayed
+  `running`. All batch destinations were affected. Such runs are now published.
+- An incremental job left `running` with every record staged failed each following run with "cannot be resumed".
+  The next run now publishes the staged rows and completes the job, including jobs left behind by the bug above.
+- The job was marked `succeeded` before `finalize()`, so a failed publication (including a failed final load with
+  `async_load`) was not retried. It is now marked `succeeded` once published.
+- `bigquery` with `async_load`: an oversized iteration recorded its cursor before the loads preceding it had
+  landed, so a run resumed after one of them failed would have skipped its rows.
+- `file`: a full refresh published the rows left in the temp file by an earlier interrupted run.
 - A run hung forever when the destination failed while the producer was waiting for space in a full Python
   queue (`queue.max_size`): nothing emptied the queue anymore and the wait ignored the stop event. The run now
   ends with the destination error and a non-zero exit code, and the next one resumes from the last written batch.
