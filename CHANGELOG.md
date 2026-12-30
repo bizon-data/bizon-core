@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A run hung forever when the destination failed while the producer was waiting for space in a full Python
+  queue (`queue.max_size`): nothing emptied the queue anymore and the wait ignored the stop event. The run now
+  ends with the destination error and a non-zero exit code, and the next one resumes from the last written batch.
+- The thread runner did not stop the producer when the consumer raised (e.g. the destination could not be
+  created), which left it blocked on a full queue as well.
+
 ## [0.7.4] - 2026-12-18
 
 ### Added
