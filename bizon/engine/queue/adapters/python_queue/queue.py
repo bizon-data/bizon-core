@@ -11,7 +11,7 @@ from bizon.engine.queue.config import (
     QUEUE_TERMINATION_ERROR,
     QueueMessage,
 )
-from bizon.engine.queue.queue import AbstractQueue, AbstractQueueConsumer
+from bizon.engine.queue.queue import AbstractQueue, AbstractQueueConsumer, QueuePutInterrupted
 from bizon.monitoring.monitor import AbstractMonitor
 from bizon.source.models import SourceIteration
 from bizon.transform.transform import Transform
@@ -27,6 +27,7 @@ class PythonQueue(AbstractQueue):
 
         assert "queue" in kwargs, "queue param passed in kwargs is required for PythonQueue"
         self.queue: Queue = kwargs["queue"]
+        self.stop_event = kwargs.get("stop_event")
 
     def connect(self):
         # No connection to establish for PythonQueue
@@ -51,6 +52,8 @@ class PythonQueue(AbstractQueue):
         if self.queue.full():
             logger.warning("Queue is full, waiting for consumer to consume data")
             while self.queue.full():
+                if self.stop_event is not None and self.stop_event.is_set():
+                    raise QueuePutInterrupted("Stop event is set while the queue is full")
                 time.sleep(random.random())
         self.queue.put(queue_message)
         logger.debug(f"Putting data from iteration {queue_message.iteration} items in queue)")

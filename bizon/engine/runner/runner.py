@@ -313,7 +313,7 @@ class AbstractRunner(ABC):
         source = AbstractRunner.get_source(bizon_config=bizon_config, config=config)
 
         # Get the queue instance
-        queue = AbstractRunner.get_queue(bizon_config=bizon_config, **kwargs)
+        queue = AbstractRunner.get_queue(bizon_config=bizon_config, stop_event=stop_event, **kwargs)
 
         # Get the backend instance
         backend = AbstractRunner.get_backend(bizon_config=bizon_config, **kwargs)
