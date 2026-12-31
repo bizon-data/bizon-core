@@ -96,7 +96,7 @@ indefinitely, since the run never reaches the final iteration that swaps the tab
 
 ## Installation
 
-Requires **Python ≥ 3.10, < 3.15**. CI tests every supported minor version.
+Requires **Python ≥ 3.11, < 3.15**. CI tests every supported minor version.
 
 ```bash
 pip install bizon

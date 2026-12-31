@@ -81,7 +81,7 @@ services:
 
   # Test utility container for running auth tests
   test-runner:
-    image: python:3.10-slim
+    image: python:3.11-slim
     container_name: kafka-test-runner
     depends_on:
       - kafka
