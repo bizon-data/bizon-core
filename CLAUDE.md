@@ -514,9 +514,7 @@ duplicate stream names and `table_id`s; `table_id` must be `project.dataset.tabl
 - `engine.queue` defaults to `python_queue`; `engine.runner` defaults to `thread`.
 - `source.sync_mode` defaults to `full_refresh`; `api_config.retry_limit` defaults to `10`.
 - `BizonConfig` and `EngineConfig` are `extra="forbid"` — unknown keys raise validation errors.
-- Python 3.10-3.14 is supported and tested in CI. The full `dev` group requires Python 3.11+
-  for patched notebook/profiler and pre-commit dependencies. On Python 3.10, run tests with
-  `uv run --no-dev --group test pytest`.
+- Python 3.11-3.14 is supported and tested in CI.
 
 ### Key Patterns
 

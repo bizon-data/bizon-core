@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Require `pyarrow>=26.0.1`, which bundles a patched Brotli decoder (CVE-2026-111497, critical: out-of-bounds write
+  when decompressing a crafted stream).
+
+### Removed
+
+- **Python 3.10 is no longer supported.** No patched pyarrow exists for it. `requires-python` is now `>=3.11`; on
+  Python 3.10, pip keeps installing the last release that supported it, which stays exposed to the CVE above.
+
 ## [0.7.5] - 2026-12-30
 
 ### Fixed
