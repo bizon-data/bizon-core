@@ -53,7 +53,7 @@ datadog = ["datadog>=0.50.2", "ddtrace>=4.15.6"]
 secretmanager = ["google-cloud-secret-manager>=2.20.0"]
 github = ["PyJWT>=2.8.0", "cryptography>=50.0.0"]
 # PyMuPDF is AGPL-3.0, so it stays behind an opt-in extra; 2.x drags in onnxruntime for layout analysis.
-spotdraft = ["pymupdf>=1.26.7,<2"]
+spotdraft = ["pymupdf>=1.26.7,<3"]
 
 [project.scripts]
 bizon = "bizon.cli.main:cli"
